@@ -1,0 +1,6 @@
+@ManfrediAutomotoresBack_HostAddress = http://localhost:5085
+
+GET {{ManfrediAutomotoresBack_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
