@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Entidades
 {
-    public class Pago
+    public class CierreMensualProveedor
     {
     }
 }
