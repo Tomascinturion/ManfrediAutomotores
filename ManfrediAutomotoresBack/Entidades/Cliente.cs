@@ -13,6 +13,9 @@ namespace Entidades
         public string Telefono { get; set; } = null!;
         public string DNI { get; set; } = null!;
         public string Cuil { get; set; } = null!;
+        public string Localidad { get; set; } = null!;
+        public string Domicilio { get; set; } = null!;
+        public int CP { get; set; }
 
         public EstadoCivil EstadoCivil { get; set; }
         public EstadoLaboral EstadoLaboral { get; set; }

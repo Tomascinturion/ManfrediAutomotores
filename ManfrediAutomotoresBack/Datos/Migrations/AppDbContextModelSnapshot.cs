@@ -22,6 +22,30 @@ namespace Datos.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Entidades.Administrador", b =>
+                {
+                    b.Property<int>("IdAdministrador")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdAdministrador"));
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("IdAdministrador");
+
+                    b.HasIndex("Usuario")
+                        .IsUnique();
+
+                    b.ToTable("Administradores");
+                });
+
             modelBuilder.Entity("Entidades.Cliente", b =>
                 {
                     b.Property<int>("IdCliente")
@@ -35,6 +59,9 @@ namespace Datos.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int>("CP")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Cuil")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -45,11 +72,19 @@ namespace Datos.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)");
 
+                    b.Property<string>("Domicilio")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("EstadoCivil")
                         .HasColumnType("integer");
 
                     b.Property<int>("EstadoLaboral")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Localidad")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
                         .IsRequired()

@@ -7,7 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="DTOs\" />
+    <Folder Include="DTOs\Compra\" />
+    <Folder Include="DTOs\DetalleCompra\" />
+    <Folder Include="DTOs\PagoVenta\" />
+    <Folder Include="DTOs\StockLocal\" />
+    <Folder Include="DTOs\StockProveedor\" />
+    <Folder Include="DTOs\Venta\" />
   </ItemGroup>
 
 </Project>

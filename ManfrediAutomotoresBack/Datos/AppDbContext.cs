@@ -20,10 +20,18 @@ public class AppDbContext : DbContext
     public DbSet<StockLocal> StockLocal => Set<StockLocal>();
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
+    public DbSet<Administrador> Administradores => Set<Administrador>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Administrador>()
+            .HasKey(a => a.IdAdministrador);
+        modelBuilder.Entity<Administrador>()
+            .HasIndex(a => a.Usuario)
+            .IsUnique();
+
 
         // CLIENTE
         modelBuilder.Entity<Cliente>(entity =>
