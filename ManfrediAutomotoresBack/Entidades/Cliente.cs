@@ -5,14 +5,18 @@ using System.Text;
 namespace Entidades
 {
     public class Cliente
-    { 
-        public string Nombre { get; set; }
-        public string Apellido { get; set; }
-        public string Telefono { get; set; }
-        public string DNI { get; set; }
-        public string Cuil { get; set; }
+    {
+        public int IdCliente { get; set; }
+
+        public string Nombre { get; set; } = null!;
+        public string Apellido { get; set; } = null!;
+        public string Telefono { get; set; } = null!;
+        public string DNI { get; set; } = null!;
+        public string Cuil { get; set; } = null!;
+
         public EstadoCivil EstadoCivil { get; set; }
         public EstadoLaboral EstadoLaboral { get; set; }
+
         public ICollection<Venta> Ventas { get; set; } = new List<Venta>();
     }
 
@@ -23,6 +27,7 @@ namespace Entidades
         Divorciado,
         Viudo
     }
+
     public enum EstadoLaboral
     {
         Empleado,

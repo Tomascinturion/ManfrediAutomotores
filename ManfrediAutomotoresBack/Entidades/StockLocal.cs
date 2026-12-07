@@ -6,9 +6,14 @@ namespace Entidades
 {
     public class StockLocal
     {
-        public DetalleCompra DetalleCompra { get; set; }
+        public int IdStockLocal { get; set; }
+
+        public DetalleCompra DetalleCompra { get; set; } = null!;
         public EstadoStockLocal Estado { get; set; }
+
+        public Venta? Venta { get; set; }
     }
+
     public enum EstadoStockLocal
     {
         Disponible,
