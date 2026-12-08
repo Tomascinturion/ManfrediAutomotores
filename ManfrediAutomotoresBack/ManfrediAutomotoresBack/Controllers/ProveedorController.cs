@@ -1,6 +1,5 @@
 ﻿using Datos;
 using Entidades;
-using Entidades.DTOs.Cliente;
 using Entidades.DTOs.Proveedor;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

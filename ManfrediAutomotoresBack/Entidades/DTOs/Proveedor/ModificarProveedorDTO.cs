@@ -6,6 +6,7 @@ namespace Entidades.DTOs.Proveedor
 {
     public class ModificarProveedorDTO
     {
+
         public string Nombre { get; set; } = null!;
     }
 }

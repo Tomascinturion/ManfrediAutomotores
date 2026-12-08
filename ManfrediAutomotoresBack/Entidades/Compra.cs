@@ -12,6 +12,8 @@ namespace Entidades
         public decimal MontoCompra { get; set; }
 
         public Proveedor? Proveedor { get; set; }
+        public DateTime? FechaModificacion { get; set; }
+        public string? MotivoModificacion { get; set; }
 
         public ICollection<DetalleCompra> Detalles { get; set; } = new List<DetalleCompra>();
     }
