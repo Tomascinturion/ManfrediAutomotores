@@ -6,10 +6,4 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Folder Include="DTOs\PagoVenta\" />
-    <Folder Include="DTOs\StockLocal\" />
-    <Folder Include="DTOs\Venta\" />
-  </ItemGroup>
-
 </Project>

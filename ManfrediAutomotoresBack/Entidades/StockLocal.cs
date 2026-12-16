@@ -10,8 +10,6 @@ namespace Entidades
 
         public DetalleCompra DetalleCompra { get; set; } = null!;
         public EstadoStockLocal Estado { get; set; }
-
-        public Venta? Venta { get; set; }
     }
 
     public enum EstadoStockLocal
