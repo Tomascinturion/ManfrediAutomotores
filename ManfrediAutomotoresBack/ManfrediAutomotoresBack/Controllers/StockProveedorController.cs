@@ -62,6 +62,32 @@ public class StockProveedorController : ControllerBase
 
         return Ok(catalogo);
     }
+    // GET: api/StockProveedor/Proveedor/5
+    [HttpGet("Proveedor/{idProveedor}")]
+    public async Task<IActionResult> ObtenerPorProveedor(int idProveedor)
+    {
+        var proveedorExiste = await _context.Proveedores
+            .AnyAsync(p => p.IdProveedor == idProveedor);
+
+        if (!proveedorExiste)
+            return NotFound("No se encontró el proveedor.");
+
+        var stocks = await _context.StockProveedor
+            .AsNoTracking()
+            .Where(s => s.Proveedor.IdProveedor == idProveedor)
+            .Select(s => new LecturaCatalogoDTO
+            {
+                IdStockProveedor = s.IdStockProveedor,
+                Marca = s.Marca,
+                Modelo = s.Modelo,
+                PrecioLista = s.PrecioLista,
+                PrecioReferencia = s.PrecioReferencia,
+                IdProveedor = s.Proveedor.IdProveedor
+            })
+            .ToListAsync();
+
+        return Ok(stocks);
+    }
 
     // POST: api/StockProveedor
     [HttpPost]

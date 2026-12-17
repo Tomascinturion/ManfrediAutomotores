@@ -54,7 +54,11 @@ namespace ManfrediAutomotoresBack.Controllers
                 {
                     IdStockLocal = s.IdStockLocal,
                     IdDetalleCompra = s.DetalleCompra.IdDetalleCompra,
-                    Estado = s.Estado
+                    Estado = s.Estado,
+                    Marca = s.DetalleCompra.Marca,
+                    Modelo = s.DetalleCompra.Modelo,
+                    Anio = s.DetalleCompra.Anio,
+                    Color = s.DetalleCompra.Color
                 })
                 .FirstOrDefaultAsync();
 

@@ -76,7 +76,7 @@ public class ProveedorController : ControllerBase
         }
         proveedor.Nombre = modificarProveedorDTO.Nombre;
         await _context.SaveChangesAsync();
-        return NoContent();
+        return Ok(new { Mensaje = "Proveedor modificado correctamente.", proveedor });
     }
 
     // DELETE: api/Proveedor/5
@@ -90,7 +90,7 @@ public class ProveedorController : ControllerBase
         }
         _context.Proveedores.Remove(proveedor);
         await _context.SaveChangesAsync();
-        return NoContent();
+        return Ok(new { Mensaje = "Proveedor eliminado correctamente.", proveedor });
     }
 }
 
