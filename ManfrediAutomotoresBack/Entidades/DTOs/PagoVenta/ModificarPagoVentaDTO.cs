@@ -4,7 +4,10 @@ using System.Text;
 
 namespace Entidades.DTOs.PagoVenta
 {
-    internal class ModificarPagoVentaDTO
+    public class ModificarPagoVentaDTO
     {
+            public DateTime FechaPago { get; set; }
+            public decimal Monto { get; set; }
+            public string MetodoPago { get; set; } = null!;
     }
 }

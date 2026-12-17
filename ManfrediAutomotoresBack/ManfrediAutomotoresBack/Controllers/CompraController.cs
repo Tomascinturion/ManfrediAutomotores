@@ -116,7 +116,7 @@ public class CompraController : Controller
 
         var compra = new Compra
         {
-            FechaCompra = dto.FechaCompra,
+            FechaCompra = dto.FechaCompra.ToUniversalTime(),
             MontoCompra = dto.MontoCompra,
             Proveedor = proveedor
         };
@@ -290,10 +290,10 @@ public class CompraController : Controller
         }
 
         // Actualizamos los datos generales de la compra.
-        compra.FechaCompra = dto.FechaCompra;
+        compra.FechaCompra = dto.FechaCompra.ToUniversalTime();
         compra.MontoCompra = dto.MontoCompra;
         compra.Proveedor = proveedor;
-        compra.FechaModificacion = DateTime.Now;
+        compra.FechaModificacion = DateTime.UtcNow;
         compra.MotivoModificacion = dto.MotivoModificacion;
 
         if (string.IsNullOrWhiteSpace(dto.MotivoModificacion))

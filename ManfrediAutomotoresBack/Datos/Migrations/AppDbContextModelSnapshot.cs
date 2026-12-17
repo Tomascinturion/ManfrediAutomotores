@@ -115,9 +115,15 @@ namespace Datos.Migrations
                     b.Property<DateTime>("FechaCompra")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal>("MontoCompra")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("MotivoModificacion")
+                        .HasColumnType("text");
 
                     b.Property<int?>("ProveedorIdProveedor")
                         .HasColumnType("integer");
@@ -320,8 +326,7 @@ namespace Datos.Migrations
 
                     b.HasIndex("ClienteIdCliente");
 
-                    b.HasIndex("StockLocalIdStockLocal")
-                        .IsUnique();
+                    b.HasIndex("StockLocalIdStockLocal");
 
                     b.HasIndex("StockProveedorIdStockProveedor");
 
@@ -398,9 +403,8 @@ namespace Datos.Migrations
                         .IsRequired();
 
                     b.HasOne("Entidades.StockLocal", "StockLocal")
-                        .WithOne("Venta")
-                        .HasForeignKey("Venta", "StockLocalIdStockLocal")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .WithMany()
+                        .HasForeignKey("StockLocalIdStockLocal");
 
                     b.HasOne("Entidades.StockProveedor", "StockProveedor")
                         .WithMany("Ventas")
@@ -434,11 +438,6 @@ namespace Datos.Migrations
                     b.Navigation("Catalogos");
 
                     b.Navigation("Compras");
-                });
-
-            modelBuilder.Entity("Entidades.StockLocal", b =>
-                {
-                    b.Navigation("Venta");
                 });
 
             modelBuilder.Entity("Entidades.StockProveedor", b =>

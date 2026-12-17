@@ -150,11 +150,6 @@ public class AppDbContext : DbContext
                 .WithMany(e => e.UnidadesStock)
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne(e => e.Venta)
-                .WithOne(e => e.StockLocal)
-                .HasForeignKey<Venta>("StockLocalIdStockLocal")
-                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // VENTA
