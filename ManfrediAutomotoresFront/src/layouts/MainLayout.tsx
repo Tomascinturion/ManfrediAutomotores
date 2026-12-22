@@ -5,7 +5,7 @@ import Header from "@/components/layout/Header";
 
 export default function MainLayout() {
   return (
-    <div className="flex min-h-screen bg-gray-100">
+    <div className="flex h-screen overflow-hidden bg-gray-100">
       {/* Menú lateral */}
       <Sidebar />
 
@@ -15,7 +15,7 @@ export default function MainLayout() {
         <Header />
 
         {/* Página seleccionada */}
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="min-h-0 flex-1 overflow-y-auto p-8">
           <Outlet />
         </main>
       </div>

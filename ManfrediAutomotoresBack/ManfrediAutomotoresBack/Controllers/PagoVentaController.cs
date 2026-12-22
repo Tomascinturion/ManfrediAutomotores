@@ -91,7 +91,7 @@ namespace ManfrediAutomotoresBack.Controllers
         // POST: api/PagoVenta
         [HttpPost]
         public async Task<IActionResult> AgregarPagoVenta(
-            AgregarPagoVentaDTO dto)
+            AgregarPagoVentaExistenteDTO dto)
         {
             if (dto.Monto <= 0)
                 return BadRequest("El monto del pago debe ser mayor a cero.");

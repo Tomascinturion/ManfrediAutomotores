@@ -51,7 +51,7 @@ const menuItems = [
 
 export default function Sidebar() {
   return (
-    <aside className="flex h-screen w-64 flex-col bg-red-800 text-white">
+    <aside className="flex h-screen w-64 shrink-0 flex-col bg-red-800 text-white">
       {/* Logo y nombre */}
       <div className="flex h-20 items-center justify-center border-b border-red-700 px-4">
         <div className="text-center">
