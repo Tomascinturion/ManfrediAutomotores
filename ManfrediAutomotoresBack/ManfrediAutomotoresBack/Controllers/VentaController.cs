@@ -55,7 +55,26 @@ namespace ManfrediAutomotoresBack.Controllers
                     }).ToList(),
 
                     TotalPagado = v.Pagos.Sum(p => p.Monto),
-                    SaldoPendiente = v.MontoVenta - v.Pagos.Sum(p => p.Monto)
+                    SaldoPendiente = v.MontoVenta - v.Pagos.Sum(p => p.Monto),
+                    Marca = v.StockProveedor != null
+                    ? v.StockProveedor.Marca
+                    : v.StockLocal!.DetalleCompra.Marca,
+
+                                    Modelo = v.StockProveedor != null
+                    ? v.StockProveedor.Modelo
+                    : v.StockLocal!.DetalleCompra.Modelo,
+
+                                    Anio = v.StockLocal != null
+                    ? v.StockLocal.DetalleCompra.Anio
+                    : null,
+
+                                    Kilometraje = v.StockLocal != null
+                    ? v.StockLocal.DetalleCompra.Kilometraje
+                    : null,
+
+                                    Color = v.StockLocal != null
+                    ? v.StockLocal.DetalleCompra.Color
+                    : null,
                 })
                 .ToListAsync();
 
@@ -97,7 +116,26 @@ namespace ManfrediAutomotoresBack.Controllers
                     }).ToList(),
 
                     TotalPagado = v.Pagos.Sum(p => p.Monto),
-                    SaldoPendiente = v.MontoVenta - v.Pagos.Sum(p => p.Monto)
+                    SaldoPendiente = v.MontoVenta - v.Pagos.Sum(p => p.Monto),
+                    Marca = v.StockProveedor != null
+                    ? v.StockProveedor.Marca
+                    : v.StockLocal!.DetalleCompra.Marca,
+
+                                    Modelo = v.StockProveedor != null
+                    ? v.StockProveedor.Modelo
+                    : v.StockLocal!.DetalleCompra.Modelo,
+
+                                    Anio = v.StockLocal != null
+                    ? v.StockLocal.DetalleCompra.Anio
+                    : null,
+
+                                    Kilometraje = v.StockLocal != null
+                    ? v.StockLocal.DetalleCompra.Kilometraje
+                    : null,
+
+                                    Color = v.StockLocal != null
+                    ? v.StockLocal.DetalleCompra.Color
+                    : null,
                 })
                 .FirstOrDefaultAsync();
 
@@ -167,7 +205,7 @@ namespace ManfrediAutomotoresBack.Controllers
 
             var venta = new Venta
             {
-                FechaVenta = dto.FechaVenta,
+                FechaVenta = DateTime.SpecifyKind(dto.FechaVenta, DateTimeKind.Utc),
                 MontoVenta = dto.MontoVenta,
                 PrecioListaAplicado = dto.PrecioListaAplicado,
                 Cliente = cliente,
@@ -180,7 +218,7 @@ namespace ManfrediAutomotoresBack.Controllers
             {
                 venta.Pagos.Add(new PagoVenta
                 {
-                    FechaPago = pagoDTO.FechaPago,
+                    FechaPago = DateTime.SpecifyKind(pagoDTO.FechaPago, DateTimeKind.Utc),
                     Monto = pagoDTO.Monto,
                     MetodoPago = pagoDTO.MetodoPago,
                     Venta = venta
@@ -279,7 +317,7 @@ namespace ManfrediAutomotoresBack.Controllers
             if (nuevoStockLocal != null)
                 nuevoStockLocal.Estado = EstadoStockLocal.Vendido;
 
-            venta.FechaVenta = dto.FechaVenta;
+            venta.FechaVenta = DateTime.SpecifyKind(dto.FechaVenta, DateTimeKind.Utc);
             venta.MontoVenta = dto.MontoVenta;
             venta.PrecioListaAplicado = dto.PrecioListaAplicado;
             venta.Cliente = cliente;

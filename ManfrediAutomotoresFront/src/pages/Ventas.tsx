@@ -1,54 +1,15 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Plus, CalendarDays, Eye } from "lucide-react";
+import { Plus, CalendarDays, RefreshCw } from "lucide-react";
 
-const ventasIniciales = [
-  {
-    id: 1,
-    fecha: "19/12/2026",
-    cliente: "Lucas Fernández",
-    motocicleta: "Honda XR 150L",
-    total: 4850000,
-    pagado: 4850000,
-    estado: "Pagado",
-  },
-  {
-    id: 2,
-    fecha: "18/12/2026",
-    cliente: "Sofía Rodríguez",
-    motocicleta: "Honda Wave 110 S",
-    total: 2690000,
-    pagado: 1500000,
-    estado: "Parcial",
-  },
-  {
-    id: 3,
-    fecha: "16/12/2026",
-    cliente: "Matías Gómez",
-    motocicleta: "Bajaj Rouser NS 200",
-    total: 5120000,
-    pagado: 5120000,
-    estado: "Pagado",
-  },
-  {
-    id: 4,
-    fecha: "14/12/2026",
-    cliente: "Valentina Pereyra",
-    motocicleta: "Yamaha XTZ 125",
-    total: 4380000,
-    pagado: 2000000,
-    estado: "Parcial",
-  },
-  {
-    id: 5,
-    fecha: "11/12/2026",
-    cliente: "Tomás Álvarez",
-    motocicleta: "Royal Enfield Hunter 350",
-    total: 6950000,
-    pagado: 0,
-    estado: "Pendiente",
-  },
-];
+import PageHeader from "@/components/common/PageHeader";
+import SearchInput from "@/components/common/SearchInput";
+import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
+
+import { obtenerVentas } from "@/services/ventaService";
+import type { Venta } from "@/types/venta";
+
+type EstadoVenta = "Pagado" | "Parcial" | "Pendiente";
 
 const formatearMoneda = (valor: number) =>
   new Intl.NumberFormat("es-AR", {
@@ -57,38 +18,234 @@ const formatearMoneda = (valor: number) =>
     maximumFractionDigits: 0,
   }).format(valor);
 
+const formatearFecha = (fecha: string) => {
+  const [anio, mes, dia] = fecha.substring(0, 10).split("-");
+
+  if (!anio || !mes || !dia) return fecha;
+
+  return `${dia}/${mes}/${anio}`;
+};
+
+const obtenerEstadoVenta = (venta: Venta): EstadoVenta => {
+  if (venta.saldoPendiente <= 0) return "Pagado";
+  if (venta.totalPagado > 0) return "Parcial";
+  return "Pendiente";
+};
+
+function obtenerClaseEstado(estado: EstadoVenta) {
+  switch (estado) {
+    case "Pagado":
+      return "bg-green-100 text-green-700";
+    case "Parcial":
+      return "bg-yellow-100 text-yellow-700";
+    case "Pendiente":
+      return "bg-red-100 text-red-700";
+  }
+}
+
+function obtenerMensajeError(error: unknown): string {
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const respuesta = error.response;
+
+    if (
+      typeof respuesta === "object" &&
+      respuesta !== null &&
+      "data" in respuesta
+    ) {
+      const datos = respuesta.data;
+
+      if (
+        typeof datos === "object" &&
+        datos !== null &&
+        "message" in datos &&
+        typeof datos.message === "string"
+      ) {
+        return datos.message;
+      }
+
+      if (
+        typeof datos === "object" &&
+        datos !== null &&
+        "title" in datos &&
+        typeof datos.title === "string"
+      ) {
+        return datos.title;
+      }
+    }
+  }
+
+  return "No se pudieron cargar las ventas. Verificá tu conexión e intentá nuevamente.";
+}
+
 export default function Ventas() {
+  const [ventas, setVentas] = useState<Venta[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("Todos");
-  const [mes, setMes] = useState("2026-12");
+  const [mes, setMes] = useState(() => {
+    const fechaActual = new Date();
+
+    const anio = fechaActual.getFullYear();
+    const mesActual = String(fechaActual.getMonth() + 1).padStart(2, "0");
+
+    return `${anio}-${mesActual}`;
+  });
+
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargarVentas = useCallback(async () => {
+    try {
+      setCargando(true);
+      setError(null);
+
+      const datos = await obtenerVentas();
+
+      setVentas(datos);
+    } catch (error) {
+      setError(obtenerMensajeError(error));
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+
+    const cargar = async () => {
+      try {
+        const datos = await obtenerVentas();
+
+        if (activo) {
+          setVentas(datos);
+          setError(null);
+        }
+      } catch (error) {
+        if (activo) {
+          setError(obtenerMensajeError(error));
+        }
+      } finally {
+        if (activo) {
+          setCargando(false);
+        }
+      }
+    };
+
+    cargar();
+
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const ventasFiltradas = useMemo(() => {
-    return ventasIniciales.filter((venta) => {
+    const termino = busqueda.trim().toLowerCase();
+
+    return ventas.filter((venta) => {
+      const nombreCliente =
+        `${venta.nombreCliente} ${venta.apellidoCliente ?? ""}`.trim();
+
+      const motocicleta = `${venta.marca} ${venta.modelo}`;
+
       const coincideBusqueda =
-        venta.cliente.toLowerCase().includes(busqueda.toLowerCase()) ||
-        venta.motocicleta.toLowerCase().includes(busqueda.toLowerCase());
+        nombreCliente.toLowerCase().includes(termino) ||
+        motocicleta.toLowerCase().includes(termino);
 
-      const coincideEstado = estado === "Todos" || venta.estado === estado;
+      const estadoVenta = obtenerEstadoVenta(venta);
 
-      const [, mesVenta, anio] = venta.fecha.split("/");
-      const fechaVenta = `${anio}-${mesVenta}`;
+      const coincideEstado = estado === "Todos" || estadoVenta === estado;
+
+      const fechaVenta = venta.fechaVenta.substring(0, 7);
 
       const coincideMes = !mes || fechaVenta === mes;
 
       return coincideBusqueda && coincideEstado && coincideMes;
     });
-  }, [busqueda, estado, mes]);
+  }, [ventas, busqueda, estado, mes]);
+
+  const columnas: DataTableColumn<Venta>[] = [
+    {
+      header: "Fecha",
+      accessor: (venta) => (
+        <span className="whitespace-nowrap text-gray-500">
+          {formatearFecha(venta.fechaVenta)}
+        </span>
+      ),
+    },
+    {
+      header: "Cliente",
+      accessor: (venta) => (
+        <div className="min-w-37.5">
+          <p className="font-medium text-gray-800">
+            {venta.nombreCliente} {venta.apellidoCliente ?? ""}
+          </p>
+          <p className="mt-0.5 text-xs text-gray-400">
+            Cliente #{venta.idCliente}
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "Motocicleta",
+      accessor: (venta) => (
+        <div className="min-w-40">
+          <p className="font-medium text-gray-700">
+            {venta.marca} {venta.modelo}
+          </p>
+
+          {venta.anio && (
+            <p className="mt-0.5 text-xs text-gray-400">
+              Año {venta.anio}
+              {venta.color ? ` · ${venta.color}` : ""}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: "Total",
+      headerClassName: "text-right",
+      className: "whitespace-nowrap text-right font-semibold text-gray-800",
+      accessor: (venta) => formatearMoneda(venta.montoVenta),
+    },
+    {
+      header: "Pagado",
+      headerClassName: "text-right",
+      className: "whitespace-nowrap text-right text-gray-600",
+      accessor: (venta) => formatearMoneda(venta.totalPagado),
+    },
+    {
+      header: "Pendiente",
+      headerClassName: "text-right",
+      className: "whitespace-nowrap text-right text-gray-600",
+      accessor: (venta) => formatearMoneda(venta.saldoPendiente),
+    },
+    {
+      header: "Estado",
+      headerClassName: "text-center",
+      className: "text-center",
+      accessor: (venta) => {
+        const estadoVenta = obtenerEstadoVenta(venta);
+
+        return (
+          <span
+            className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${obtenerClaseEstado(estadoVenta)}`}
+          >
+            {estadoVenta}
+          </span>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Encabezado */}
+      {/* ENCABEZADO */}
+
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Ventas</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Administración y seguimiento de ventas realizadas.
-          </p>
-        </div>
+        <PageHeader
+          title="Ventas"
+          description="Administración y seguimiento de ventas realizadas."
+        />
 
         <Link
           to="/ventas/registrar"
@@ -99,32 +256,22 @@ export default function Ventas() {
         </Link>
       </div>
 
-      {/* Filtros */}
+      {/* FILTROS */}
+
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Buscador */}
-          <div className="lg:col-span-1">
+          <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
               Buscar venta
             </label>
 
-            <div className="relative">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                type="text"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por cliente o motocicleta..."
-                className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-100"
-              />
-            </div>
+            <SearchInput
+              value={busqueda}
+              onChange={setBusqueda}
+              placeholder="Buscar por cliente o motocicleta..."
+            />
           </div>
 
-          {/* Fecha */}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
               Mes
@@ -140,12 +287,11 @@ export default function Ventas() {
                 type="month"
                 value={mes}
                 onChange={(e) => setMes(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
+                className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-100"
               />
             </div>
           </div>
 
-          {/* Estado */}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
               Estado
@@ -154,7 +300,7 @@ export default function Ventas() {
             <select
               value={estado}
               onChange={(e) => setEstado(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-100"
             >
               <option value="Todos">Todos los estados</option>
               <option value="Pagado">Pagado</option>
@@ -165,105 +311,53 @@ export default function Ventas() {
         </div>
       </div>
 
-      {/* Tabla */}
+      {/* LISTADO */}
+
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col justify-between gap-2 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-semibold text-gray-800">Listado de ventas</h2>
+
             <p className="mt-1 text-sm text-gray-500">
-              {ventasFiltradas.length} ventas encontradas
+              {cargando
+                ? "Cargando registros..."
+                : `${ventasFiltradas.length} de ${ventas.length} ventas encontradas`}
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={cargarVentas}
+            disabled={cargando}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={cargando ? "animate-spin" : ""} />
+            Actualizar
+          </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-              <tr>
-                <th className="whitespace-nowrap px-5 py-4 font-medium">
-                  Fecha
-                </th>
-                <th className="whitespace-nowrap px-5 py-4 font-medium">
-                  Cliente
-                </th>
-                <th className="whitespace-nowrap px-5 py-4 font-medium">
-                  Motocicleta
-                </th>
-                <th className="whitespace-nowrap px-5 py-4 text-right font-medium">
-                  Total
-                </th>
-                <th className="whitespace-nowrap px-5 py-4 text-right font-medium">
-                  Pagado
-                </th>
-                <th className="whitespace-nowrap px-5 py-4 text-center font-medium">
-                  Estado
-                </th>
-                <th className="px-5 py-4 text-center font-medium">Acción</th>
-              </tr>
-            </thead>
+        {error ? (
+          <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
+            <p className="text-sm font-medium text-red-600">{error}</p>
 
-            <tbody className="divide-y divide-gray-100">
-              {ventasFiltradas.map((venta) => (
-                <tr key={venta.id} className="transition hover:bg-gray-50">
-                  <td className="whitespace-nowrap px-5 py-4 text-gray-500">
-                    {venta.fecha}
-                  </td>
-
-                  <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-800">
-                    {venta.cliente}
-                  </td>
-
-                  <td className="whitespace-nowrap px-5 py-4 text-gray-600">
-                    {venta.motocicleta}
-                  </td>
-
-                  <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-gray-800">
-                    {formatearMoneda(venta.total)}
-                  </td>
-
-                  <td className="whitespace-nowrap px-5 py-4 text-right text-gray-600">
-                    {formatearMoneda(venta.pagado)}
-                  </td>
-
-                  <td className="px-5 py-4 text-center">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
-                        venta.estado === "Pagado"
-                          ? "bg-green-100 text-green-700"
-                          : venta.estado === "Parcial"
-                            ? "bg-yellow-100 text-yellow-700"
-                            : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {venta.estado}
-                    </span>
-                  </td>
-
-                  <td className="px-5 py-4 text-center">
-                    <button
-                      type="button"
-                      title="Ver detalle"
-                      className="rounded-lg p-2 text-gray-500 transition hover:bg-red-50 hover:text-red-700"
-                    >
-                      <Eye size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {ventasFiltradas.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-5 py-12 text-center text-gray-500"
-                  >
-                    No se encontraron ventas con los filtros seleccionados.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            <button
+              type="button"
+              onClick={cargarVentas}
+              disabled={cargando}
+              className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:opacity-50"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : (
+          <DataTable
+            columns={columnas}
+            data={ventasFiltradas}
+            getRowKey={(venta) => venta.idVenta}
+            loading={cargando}
+            emptyMessage="No se encontraron ventas con los filtros seleccionados."
+          />
+        )}
       </div>
     </div>
   );

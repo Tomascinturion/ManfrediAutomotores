@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,62 +10,48 @@ import {
   Save,
 } from "lucide-react";
 
-type Cliente = {
-  id: number;
-  nombre: string;
-  documento: string;
-  telefono: string;
-  direccion: string;
-};
+import PageHeader from "@/components/common/PageHeader";
+import Modal from "@/components/common/Modal";
+import SearchInput from "@/components/common/SearchInput";
 
-type Pago = {
+import { obtenerClientes, crearCliente } from "@/services/clienteService";
+import {
+  obtenerStockProveedor,
+  obtenerStockLocalDisponible,
+} from "@/services/stockService";
+import { crearVenta } from "@/services/ventaService";
+
+import type {
+  Cliente,
+  CrearClienteDTO,
+  ModificarClienteDTO,
+} from "@/types/cliente";
+
+import { EstadoCivil, EstadoLaboral } from "@/types/cliente";
+
+import type { StockProveedor, StockLocal } from "@/types/stock";
+
+import {
+  validarCliente,
+  validarCampoCliente,
+} from "@/utils/validacionesClientes";
+
+type PagoFormulario = {
   id: number;
   metodo: string;
   detalle: string;
   monto: string;
 };
 
-const clientesDisponibles: Cliente[] = [
-  {
-    id: 1,
-    nombre: "Lucas Fernández",
-    documento: "40.118.332",
-    telefono: "",
-    direccion: "",
-  },
-  {
-    id: 2,
-    nombre: "Sofía Rodríguez",
-    documento: "38.221.450",
-    telefono: "",
-    direccion: "",
-  },
-  {
-    id: 3,
-    nombre: "Matías Gómez",
-    documento: "42.115.890",
-    telefono: "",
-    direccion: "",
-  },
-  {
-    id: 4,
-    nombre: "Valentina Pereyra",
-    documento: "39.550.120",
-    telefono: "",
-    direccion: "",
-  },
-];
+const obtenerFechaActual = () => {
+  const hoy = new Date();
 
-const motosProveedor = [
-  { id: 1, nombre: "Honda XR 150L", precio: 4850000 },
-  { id: 2, nombre: "Bajaj Rouser NS 200", precio: 5120000 },
-  { id: 3, nombre: "Royal Enfield Hunter 350", precio: 6950000 },
-];
-
-const motosLocales = [
-  { id: 1, nombre: "Honda Wave 110 S - 2026", precio: 2690000 },
-  { id: 2, nombre: "Yamaha XTZ 125 - 2025", precio: 4380000 },
-];
+  return [
+    hoy.getFullYear(),
+    String(hoy.getMonth() + 1).padStart(2, "0"),
+    String(hoy.getDate()).padStart(2, "0"),
+  ].join("-");
+};
 
 const formatearMoneda = (valor: number) =>
   new Intl.NumberFormat("es-AR", {
@@ -74,36 +60,253 @@ const formatearMoneda = (valor: number) =>
     maximumFractionDigits: 0,
   }).format(valor);
 
+function obtenerMensajeError(error: unknown): string {
+  const errorAxios = error as {
+    response?: {
+      data?: {
+        message?: string;
+        title?: string;
+        detail?: string;
+        errors?: Record<string, string[]>;
+      };
+    };
+  };
+
+  const datos = errorAxios.response?.data;
+
+  if (datos?.errors) {
+    const mensajes = Object.values(datos.errors).flat();
+
+    if (mensajes.length > 0) {
+      return mensajes.join("\n");
+    }
+  }
+
+  return (
+    datos?.message ||
+    datos?.detail ||
+    datos?.title ||
+    "Ocurrió un error. Intentá nuevamente."
+  );
+}
+
+const clienteInicial: CrearClienteDTO = {
+  nombre: "",
+  apellido: "",
+  telefono: "",
+  dni: "",
+  cuil: "",
+  localidad: "",
+  domicilio: "",
+  cp: 0,
+  estadoCivil: EstadoCivil.Soltero,
+  estadoLaboral: EstadoLaboral.Empleado,
+};
+
 export default function RegistrarVenta() {
   const navigate = useNavigate();
 
-  // Clientes
-  const [clientes, setClientes] = useState<Cliente[]>(clientesDisponibles);
+  // ==================================================
+  // DATOS DE LA API
+  // ==================================================
+
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [motosProveedor, setMotosProveedor] = useState<StockProveedor[]>([]);
+  const [motosLocales, setMotosLocales] = useState<StockLocal[]>([]);
+
+  const [cargandoDatos, setCargandoDatos] = useState(true);
+  const [errorCarga, setErrorCarga] = useState("");
+
+  useEffect(() => {
+    async function cargarDatos() {
+      try {
+        setCargandoDatos(true);
+        setErrorCarga("");
+
+        const [clientesApi, proveedorApi, localesApi] = await Promise.all([
+          obtenerClientes(),
+          obtenerStockProveedor(),
+          obtenerStockLocalDisponible(),
+        ]);
+
+        setClientes(clientesApi);
+        setMotosProveedor(proveedorApi);
+        setMotosLocales(localesApi);
+      } catch (error) {
+        setErrorCarga(obtenerMensajeError(error));
+      } finally {
+        setCargandoDatos(false);
+      }
+    }
+
+    cargarDatos();
+  }, []);
+
+  // ==================================================
+  // CLIENTES
+  // ==================================================
+
   const [clienteId, setClienteId] = useState("");
-  const [mostrarFormularioCliente, setMostrarFormularioCliente] =
-    useState(false);
+  const [busquedaCliente, setBusquedaCliente] = useState("");
+  const [selectorClienteAbierto, setSelectorClienteAbierto] = useState(false);
 
-  const [nuevoCliente, setNuevoCliente] = useState({
-    nombre: "",
-    documento: "",
-    telefono: "",
-    direccion: "",
-  });
+  const [modalClienteAbierto, setModalClienteAbierto] = useState(false);
+  const [guardandoCliente, setGuardandoCliente] = useState(false);
 
-  // Motocicleta
-  const [origen, setOrigen] = useState("proveedor");
+  const [nuevoCliente, setNuevoCliente] =
+    useState<CrearClienteDTO>(clienteInicial);
+
+  const [erroresCliente, setErroresCliente] = useState<
+    Partial<Record<keyof ModificarClienteDTO, string>>
+  >({});
+
+  const clientesFiltrados = useMemo(() => {
+    const busqueda = busquedaCliente.trim().toLowerCase();
+
+    if (!busqueda) return clientes;
+
+    return clientes.filter((cliente) => {
+      const nombreCompleto =
+        `${cliente.nombre} ${cliente.apellido}`.toLowerCase();
+
+      return (
+        nombreCompleto.includes(busqueda) ||
+        cliente.dni.includes(busqueda) ||
+        cliente.cuil.includes(busqueda)
+      );
+    });
+  }, [clientes, busquedaCliente]);
+
+  function actualizarCampoCliente<K extends keyof CrearClienteDTO>(
+    campo: K,
+    valor: CrearClienteDTO[K],
+  ) {
+    setNuevoCliente((actual) => ({
+      ...actual,
+      [campo]: valor,
+    }));
+
+    const mensaje = validarCampoCliente(
+      campo as keyof ModificarClienteDTO,
+      valor as string | number,
+    );
+
+    setErroresCliente((actual) => ({
+      ...actual,
+      [campo]: mensaje || undefined,
+    }));
+  }
+
+  function abrirModalCliente() {
+    setNuevoCliente({ ...clienteInicial });
+    setErroresCliente({});
+    setModalClienteAbierto(true);
+  }
+
+  async function registrarCliente() {
+    const errores = validarCliente(nuevoCliente as ModificarClienteDTO);
+
+    setErroresCliente(errores);
+
+    if (Object.values(errores).some(Boolean)) {
+      return;
+    }
+
+    try {
+      setGuardandoCliente(true);
+
+      const datos: CrearClienteDTO = {
+        ...nuevoCliente,
+        nombre: nuevoCliente.nombre.trim(),
+        apellido: nuevoCliente.apellido.trim(),
+        telefono: nuevoCliente.telefono.trim(),
+        dni: nuevoCliente.dni.trim(),
+        cuil: nuevoCliente.cuil.trim(),
+        localidad: nuevoCliente.localidad.trim(),
+        domicilio: nuevoCliente.domicilio.trim(),
+        cp: Number(nuevoCliente.cp),
+      };
+
+      await crearCliente(datos);
+
+      const clientesActualizados = await obtenerClientes();
+
+      setClientes(clientesActualizados);
+
+      const clienteCreado = clientesActualizados.find(
+        (cliente) => cliente.dni === datos.dni,
+      );
+
+      if (clienteCreado) {
+        setClienteId(clienteCreado.idCliente.toString());
+      }
+
+      setBusquedaCliente("");
+      setModalClienteAbierto(false);
+      setNuevoCliente({ ...clienteInicial });
+      setErroresCliente({});
+    } catch (error) {
+      alert(obtenerMensajeError(error));
+    } finally {
+      setGuardandoCliente(false);
+    }
+  }
+
+  // ==================================================
+  // MOTOCICLETAS
+  // ==================================================
+
+  const [origen, setOrigen] = useState<"proveedor" | "local">("proveedor");
   const [motoId, setMotoId] = useState("");
-  const [fecha, setFecha] = useState(() => {
-    const hoy = new Date();
-    const anio = hoy.getFullYear();
-    const mes = String(hoy.getMonth() + 1).padStart(2, "0");
-    const dia = String(hoy.getDate()).padStart(2, "0");
 
-    return `${anio}-${mes}-${dia}`;
-  });
+  const [fecha, setFecha] = useState(obtenerFechaActual());
+  const [montoVenta, setMontoVenta] = useState("");
 
-  // Pagos
-  const [pagos, setPagos] = useState<Pago[]>([
+  const motoProveedorSeleccionada =
+    origen === "proveedor"
+      ? motosProveedor.find(
+          (moto) => moto.idStockProveedor.toString() === motoId,
+        )
+      : undefined;
+
+  const motoLocalSeleccionada =
+    origen === "local"
+      ? motosLocales.find((moto) => moto.idStockLocal.toString() === motoId)
+      : undefined;
+
+  const nombreMoto = motoProveedorSeleccionada
+    ? `${motoProveedorSeleccionada.marca} ${motoProveedorSeleccionada.modelo}`
+    : motoLocalSeleccionada
+      ? `${motoLocalSeleccionada.marca} ${motoLocalSeleccionada.modelo}`
+      : "";
+
+  const precioListaAplicado = motoProveedorSeleccionada?.precioLista ?? 0;
+
+  function cambiarOrigen(nuevoOrigen: "proveedor" | "local") {
+    setOrigen(nuevoOrigen);
+    setMotoId("");
+    setMontoVenta("");
+  }
+
+  function seleccionarMoto(id: string) {
+    setMotoId(id);
+
+    if (origen === "proveedor") {
+      const moto = motosProveedor.find(
+        (item) => item.idStockProveedor.toString() === id,
+      );
+
+      setMontoVenta(moto ? moto.precioReferencia.toString() : "");
+    } else {
+      setMontoVenta("");
+    }
+  }
+
+  // ==================================================
+  // PAGOS
+  // ==================================================
+
+  const [pagos, setPagos] = useState<PagoFormulario[]>([
     {
       id: 1,
       metodo: "Transferencia bancaria",
@@ -112,14 +315,7 @@ export default function RegistrarVenta() {
     },
   ]);
 
-  const motosDisponibles =
-    origen === "proveedor" ? motosProveedor : motosLocales;
-
-  const motoSeleccionada = motosDisponibles.find(
-    (moto) => moto.id.toString() === motoId,
-  );
-
-  const total = motoSeleccionada?.precio ?? 0;
+  const total = Number(montoVenta) || 0;
 
   const totalAbonado = useMemo(
     () =>
@@ -132,60 +328,6 @@ export default function RegistrarVenta() {
 
   const saldoPendiente = total - totalAbonado;
 
-  // Cambiar origen de la motocicleta
-  function cambiarOrigen(nuevoOrigen: string) {
-    setOrigen(nuevoOrigen);
-    setMotoId("");
-  }
-
-  // Registrar un cliente nuevo
-  function registrarCliente() {
-    const nombre = nuevoCliente.nombre.trim();
-    const documento = nuevoCliente.documento.trim();
-
-    if (!nombre) {
-      alert("Ingresá el nombre del cliente.");
-      return;
-    }
-
-    if (!documento) {
-      alert("Ingresá el DNI del cliente.");
-      return;
-    }
-
-    const documentoNormalizado = documento.replace(/\D/g, "");
-
-    const documentoExistente = clientes.some(
-      (cliente) =>
-        cliente.documento.replace(/\D/g, "") === documentoNormalizado,
-    );
-
-    if (documentoExistente) {
-      alert("Ya existe un cliente con ese DNI.");
-      return;
-    }
-
-    const cliente: Cliente = {
-      id: Math.max(0, ...clientes.map((c) => c.id)) + 1,
-      ...nuevoCliente,
-      nombre,
-      documento,
-    };
-
-    setClientes((actuales) => [...actuales, cliente]);
-    setClienteId(cliente.id.toString());
-
-    setNuevoCliente({
-      nombre: "",
-      documento: "",
-      telefono: "",
-      direccion: "",
-    });
-
-    setMostrarFormularioCliente(false);
-  }
-
-  // Agregar un pago
   function agregarPago() {
     setPagos((actuales) => [
       ...actuales,
@@ -198,7 +340,6 @@ export default function RegistrarVenta() {
     ]);
   }
 
-  // Actualizar un pago
   function actualizarPago(
     id: number,
     campo: "metodo" | "detalle" | "monto",
@@ -219,13 +360,17 @@ export default function RegistrarVenta() {
     );
   }
 
-  // Eliminar un pago
   function eliminarPago(id: number) {
     setPagos((actuales) => actuales.filter((pago) => pago.id !== id));
   }
 
-  // Validar y guardar la venta
-  function guardarVenta() {
+  // ==================================================
+  // GUARDAR VENTA
+  // ==================================================
+
+  const [guardandoVenta, setGuardandoVenta] = useState(false);
+
+  async function guardarVenta() {
     if (!clienteId) {
       alert("Seleccioná un cliente.");
       return;
@@ -241,8 +386,19 @@ export default function RegistrarVenta() {
       return;
     }
 
-    if (pagos.some((pago) => Number(pago.monto) < 0)) {
-      alert("Los importes de los pagos no pueden ser negativos.");
+    if (!Number.isFinite(total) || total <= 0) {
+      alert("El monto de la venta debe ser mayor a cero.");
+      return;
+    }
+
+    if (
+      pagos.some(
+        (pago) =>
+          pago.monto.trim() !== "" &&
+          (!Number.isFinite(Number(pago.monto)) || Number(pago.monto) <= 0),
+      )
+    ) {
+      alert("Los importes de los pagos deben ser mayores a cero.");
       return;
     }
 
@@ -263,12 +419,80 @@ export default function RegistrarVenta() {
       return;
     }
 
-    alert("Formulario validado. Próximo paso: conectar con la API.");
+    const pagosValidos = pagos
+      .filter((pago) => Number(pago.monto) > 0)
+      .map((pago) => ({
+        fechaPago: fecha,
+        monto: Number(pago.monto),
+        metodoPago:
+          pago.metodo === "Otro" ? `Otro: ${pago.detalle.trim()}` : pago.metodo,
+      }));
+
+    try {
+      setGuardandoVenta(true);
+
+      await crearVenta({
+        fechaVenta: fecha,
+        montoVenta: total,
+        precioListaAplicado,
+        idCliente: Number(clienteId),
+        idStockProveedor: origen === "proveedor" ? Number(motoId) : null,
+        idStockLocal: origen === "local" ? Number(motoId) : null,
+        pagos: pagosValidos,
+      });
+
+      alert("La venta se registró correctamente.");
+      navigate("/ventas");
+    } catch (error) {
+      alert(obtenerMensajeError(error));
+    } finally {
+      setGuardandoVenta(false);
+    }
   }
+
+  // ==================================================
+  // CARGA
+  // ==================================================
+
+  if (cargandoDatos) {
+    return (
+      <div className="flex min-h-75 items-center justify-center">
+        <p className="text-sm text-gray-500">
+          Cargando datos del formulario...
+        </p>
+      </div>
+    );
+  }
+
+  if (errorCarga) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6">
+        <h2 className="font-semibold text-red-800">
+          No se pudieron cargar los datos
+        </h2>
+
+        <p className="mt-2 whitespace-pre-line text-sm text-red-700">
+          {errorCarga}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+        >
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  // ==================================================
+  // VISTA
+  // ==================================================
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      {/* Encabezado */}
+      {/* Encabezado reutilizable */}
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -278,15 +502,13 @@ export default function RegistrarVenta() {
           <ArrowLeft size={20} />
         </button>
 
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Registrar venta</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Cargá los datos de la nueva operación.
-          </p>
-        </div>
+        <PageHeader
+          title="Registrar venta"
+          description="Cargá los datos de la nueva operación."
+        />
       </div>
 
-      {/* Cliente */}
+      {/* CLIENTE */}
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-3">
           <div className="rounded-lg bg-red-50 p-2 text-red-700">
@@ -301,143 +523,311 @@ export default function RegistrarVenta() {
           </div>
         </div>
 
-        {!mostrarFormularioCliente ? (
-          <>
+        <div className="space-y-3">
+          <div className="relative">
+            {/* Botón que abre el selector */}
+            <button
+              type="button"
+              onClick={() => setSelectorClienteAbierto((abierto) => !abierto)}
+              className="flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-3 text-left text-sm transition hover:border-gray-400 focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-100"
+            >
+              <span className={clienteId ? "text-gray-800" : "text-gray-400"}>
+                {clienteId
+                  ? (() => {
+                      const seleccionado = clientes.find(
+                        (cliente) => cliente.idCliente.toString() === clienteId,
+                      );
+
+                      return seleccionado
+                        ? `${seleccionado.nombre} ${seleccionado.apellido} - DNI ${seleccionado.dni}`
+                        : "Seleccionar cliente...";
+                    })()
+                  : "Seleccionar cliente..."}
+              </span>
+
+              <span className="text-gray-400">
+                {selectorClienteAbierto ? "▲" : "▼"}
+              </span>
+            </button>
+
+            {/* Desplegable con buscador y resultados */}
+            {selectorClienteAbierto && (
+              <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
+                <div className="border-b border-gray-100 p-3">
+                  <SearchInput
+                    value={busquedaCliente}
+                    onChange={setBusquedaCliente}
+                    placeholder="Buscar por nombre, DNI o CUIL..."
+                  />
+                </div>
+
+                <div className="max-h-60 overflow-y-auto p-2">
+                  {clientesFiltrados.length > 0 ? (
+                    clientesFiltrados.map((cliente) => (
+                      <button
+                        key={cliente.idCliente}
+                        type="button"
+                        onClick={() => {
+                          setClienteId(cliente.idCliente.toString());
+                          setBusquedaCliente("");
+                          setSelectorClienteAbierto(false);
+                        }}
+                        className={`w-full rounded-lg px-3 py-3 text-left transition hover:bg-red-50 ${
+                          clienteId === cliente.idCliente.toString()
+                            ? "bg-red-50"
+                            : ""
+                        }`}
+                      >
+                        <p className="text-sm font-medium text-gray-800">
+                          {cliente.nombre} {cliente.apellido}
+                        </p>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          DNI: {cliente.dni} · CUIL: {cliente.cuil}
+                        </p>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-3 py-6 text-center text-sm text-gray-500">
+                      No se encontraron clientes.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={abrirModalCliente}
+            className="inline-flex items-center gap-2 text-sm font-medium text-red-700 hover:text-red-800"
+          >
+            <Plus size={17} />
+            Registrar cliente nuevo
+          </button>
+        </div>
+      </section>
+
+      {/* MODAL CLIENTE REUTILIZABLE */}
+      <Modal
+        isOpen={modalClienteAbierto}
+        onClose={() => {
+          if (!guardandoCliente) {
+            setModalClienteAbierto(false);
+          }
+        }}
+        title="Registrar nuevo cliente"
+        description="Completá los datos para dar de alta al cliente."
+        closeDisabled={guardandoCliente}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
-                Cliente
+                Nombre *
               </label>
+              <input
+                value={nuevoCliente.nombre}
+                onChange={(e) =>
+                  actualizarCampoCliente("nombre", e.target.value)
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.nombre && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.nombre}
+                </p>
+              )}
+            </div>
 
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Apellido *
+              </label>
+              <input
+                value={nuevoCliente.apellido}
+                onChange={(e) =>
+                  actualizarCampoCliente("apellido", e.target.value)
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.apellido && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.apellido}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                DNI *
+              </label>
+              <input
+                value={nuevoCliente.dni}
+                onChange={(e) => actualizarCampoCliente("dni", e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.dni && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.dni}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                CUIL *
+              </label>
+              <input
+                value={nuevoCliente.cuil}
+                onChange={(e) => actualizarCampoCliente("cuil", e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.cuil && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.cuil}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Teléfono *
+              </label>
+              <input
+                value={nuevoCliente.telefono}
+                onChange={(e) =>
+                  actualizarCampoCliente("telefono", e.target.value)
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.telefono && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.telefono}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Localidad *
+              </label>
+              <input
+                value={nuevoCliente.localidad}
+                onChange={(e) =>
+                  actualizarCampoCliente("localidad", e.target.value)
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.localidad && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.localidad}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Domicilio *
+              </label>
+              <input
+                value={nuevoCliente.domicilio}
+                onChange={(e) =>
+                  actualizarCampoCliente("domicilio", e.target.value)
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.domicilio && (
+                <p className="mt-1 text-xs text-red-600">
+                  {erroresCliente.domicilio}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Código postal *
+              </label>
+              <input
+                type="number"
+                value={nuevoCliente.cp || ""}
+                onChange={(e) =>
+                  actualizarCampoCliente("cp", Number(e.target.value))
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
+              />
+              {erroresCliente.cp && (
+                <p className="mt-1 text-xs text-red-600">{erroresCliente.cp}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Estado civil *
+              </label>
               <select
-                value={clienteId}
-                onChange={(e) => setClienteId(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
+                value={nuevoCliente.estadoCivil}
+                onChange={(e) =>
+                  actualizarCampoCliente(
+                    "estadoCivil",
+                    Number(e.target.value) as CrearClienteDTO["estadoCivil"],
+                  )
+                }
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-red-600"
               >
-                <option value="">Seleccionar cliente...</option>
-
-                {clientes.map((cliente) => (
-                  <option key={cliente.id} value={cliente.id}>
-                    {cliente.nombre} - DNI {cliente.documento}
-                  </option>
-                ))}
+                <option value={EstadoCivil.Soltero}>Soltero</option>
+                <option value={EstadoCivil.Casado}>Casado</option>
+                <option value={EstadoCivil.Divorciado}>Divorciado</option>
+                <option value={EstadoCivil.Viudo}>Viudo</option>
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setMostrarFormularioCliente(true)}
-              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-red-700 hover:text-red-800"
-            >
-              <Plus size={17} />
-              Registrar cliente nuevo
-            </button>
-          </>
-        ) : (
-          <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-800">Nuevo cliente</h3>
-
-              <button
-                type="button"
-                onClick={() => setMostrarFormularioCliente(false)}
-                className="text-sm text-gray-500 hover:text-gray-800"
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Estado laboral *
+              </label>
+              <select
+                value={nuevoCliente.estadoLaboral}
+                onChange={(e) =>
+                  actualizarCampoCliente(
+                    "estadoLaboral",
+                    Number(e.target.value) as CrearClienteDTO["estadoLaboral"],
+                  )
+                }
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-red-600"
               >
-                Cancelar
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  Nombre y apellido *
-                </label>
-
-                <input
-                  type="text"
-                  value={nuevoCliente.nombre}
-                  onChange={(e) =>
-                    setNuevoCliente({
-                      ...nuevoCliente,
-                      nombre: e.target.value,
-                    })
-                  }
-                  placeholder="Ej: Juan Pérez"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  DNI *
-                </label>
-
-                <input
-                  type="text"
-                  value={nuevoCliente.documento}
-                  onChange={(e) =>
-                    setNuevoCliente({
-                      ...nuevoCliente,
-                      documento: e.target.value,
-                    })
-                  }
-                  placeholder="Ej: 40118332"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  Teléfono
-                </label>
-
-                <input
-                  type="text"
-                  value={nuevoCliente.telefono}
-                  onChange={(e) =>
-                    setNuevoCliente({
-                      ...nuevoCliente,
-                      telefono: e.target.value,
-                    })
-                  }
-                  placeholder="Ej: 3493 123456"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  Dirección
-                </label>
-
-                <input
-                  type="text"
-                  value={nuevoCliente.direccion}
-                  onChange={(e) =>
-                    setNuevoCliente({
-                      ...nuevoCliente,
-                      direccion: e.target.value,
-                    })
-                  }
-                  placeholder="Dirección del cliente"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={registrarCliente}
-                className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800"
-              >
-                Guardar y seleccionar cliente
-              </button>
+                <option value={EstadoLaboral.Empleado}>Empleado</option>
+                <option value={EstadoLaboral.Desempleado}>Desempleado</option>
+                <option value={EstadoLaboral.Independiente}>
+                  Independiente
+                </option>
+              </select>
             </div>
           </div>
-        )}
-      </section>
 
-      {/* Motocicleta */}
+          <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+            <button
+              type="button"
+              disabled={guardandoCliente}
+              onClick={() => setModalClienteAbierto(false)}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="button"
+              disabled={guardandoCliente}
+              onClick={registrarCliente}
+              className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {guardandoCliente ? "Guardando..." : "Guardar cliente"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* MOTOCICLETA */}
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-3">
           <div className="rounded-lg bg-red-50 p-2 text-red-700">
@@ -460,7 +850,9 @@ export default function RegistrarVenta() {
 
             <select
               value={origen}
-              onChange={(e) => cambiarOrigen(e.target.value)}
+              onChange={(e) =>
+                cambiarOrigen(e.target.value as "proveedor" | "local")
+              }
               className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
             >
               <option value="proveedor">Stock de proveedor</option>
@@ -475,52 +867,98 @@ export default function RegistrarVenta() {
 
             <select
               value={motoId}
-              onChange={(e) => setMotoId(e.target.value)}
+              onChange={(e) => seleccionarMoto(e.target.value)}
               className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
             >
               <option value="">Seleccionar motocicleta...</option>
 
-              {motosDisponibles.map((moto) => (
-                <option key={moto.id} value={moto.id}>
-                  {moto.nombre}
-                </option>
-              ))}
+              {origen === "proveedor"
+                ? motosProveedor.map((moto) => (
+                    <option
+                      key={moto.idStockProveedor}
+                      value={moto.idStockProveedor}
+                    >
+                      {moto.marca} {moto.modelo} -{" "}
+                      {formatearMoneda(moto.precioReferencia)}
+                    </option>
+                  ))
+                : motosLocales.map((moto) => (
+                    <option key={moto.idStockLocal} value={moto.idStockLocal}>
+                      {moto.marca} {moto.modelo} - {moto.anio} - {moto.color}
+                    </option>
+                  ))}
             </select>
+
+            {origen === "proveedor" && motosProveedor.length === 0 && (
+              <p className="mt-2 text-sm text-gray-500">
+                No hay modelos de proveedor cargados.
+              </p>
+            )}
+
+            {origen === "local" && motosLocales.length === 0 && (
+              <p className="mt-2 text-sm text-gray-500">
+                No hay motocicletas disponibles en el stock local.
+              </p>
+            )}
           </div>
         </div>
 
-        {motoSeleccionada && (
+        {motoId && (
           <div className="mt-5 rounded-lg border border-red-100 bg-red-50 p-4">
             <p className="text-sm text-red-800">Motocicleta seleccionada</p>
 
-            <p className="mt-1 font-semibold text-gray-800">
-              {motoSeleccionada.nombre}
-            </p>
+            <p className="mt-1 font-semibold text-gray-800">{nombreMoto}</p>
 
-            <p className="mt-2 text-sm text-gray-600">
-              Precio de referencia:{" "}
-              <span className="font-semibold text-gray-800">
-                {formatearMoneda(motoSeleccionada.precio)}
-              </span>
-            </p>
+            {motoProveedorSeleccionada && (
+              <p className="mt-2 text-sm text-gray-600">
+                Precio de referencia:{" "}
+                <span className="font-semibold text-gray-800">
+                  {formatearMoneda(motoProveedorSeleccionada.precioReferencia)}
+                </span>
+              </p>
+            )}
+
+            {motoLocalSeleccionada && (
+              <p className="mt-2 text-sm text-gray-600">
+                Año: {motoLocalSeleccionada.anio} · Color:{" "}
+                {motoLocalSeleccionada.color}
+              </p>
+            )}
           </div>
         )}
 
-        <div className="mt-5">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
-            Fecha de venta
-          </label>
+        <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Precio de venta ($)
+            </label>
 
-          <input
-            type="date"
-            value={fecha}
-            onChange={(e) => setFecha(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100 md:w-1/2"
-          />
+            <input
+              type="number"
+              min="1"
+              value={montoVenta}
+              onChange={(e) => setMontoVenta(e.target.value)}
+              placeholder="Ingresá el precio de venta"
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Fecha de venta
+            </label>
+
+            <input
+              type="date"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
+            />
+          </div>
         </div>
       </section>
 
-      {/* Pagos */}
+      {/* PAGOS */}
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-3">
           <div className="rounded-lg bg-red-50 p-2 text-red-700">
@@ -615,13 +1053,20 @@ export default function RegistrarVenta() {
         </button>
       </section>
 
-      {/* Resumen */}
+      {/* RESUMEN */}
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="mb-5 font-semibold text-gray-800">
           Resumen de la operación
         </h2>
 
         <div className="space-y-4">
+          <div className="flex justify-between gap-4 text-sm">
+            <span className="text-gray-500">Motocicleta</span>
+            <span className="text-right font-medium text-gray-800">
+              {nombreMoto || "Sin seleccionar"}
+            </span>
+          </div>
+
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">Total de la venta</span>
             <span className="font-semibold text-gray-800">
@@ -655,7 +1100,7 @@ export default function RegistrarVenta() {
         </div>
       </section>
 
-      {/* Acciones */}
+      {/* ACCIONES */}
       <div className="flex flex-col-reverse justify-end gap-3 pb-4 sm:flex-row">
         <button
           type="button"
@@ -668,10 +1113,11 @@ export default function RegistrarVenta() {
         <button
           type="button"
           onClick={guardarVenta}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-800"
+          disabled={guardandoVenta}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Save size={18} />
-          Guardar venta
+          {guardandoVenta ? "Guardando venta..." : "Guardar venta"}
         </button>
       </div>
     </div>

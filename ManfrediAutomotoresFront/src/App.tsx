@@ -8,6 +8,7 @@ import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import Ventas from "@/pages/Ventas";
 import RegistrarVenta from "@/pages/RegistrarVentas";
+import Clientes from "@/pages/Clientes";
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/ventas" element={<Ventas />} />
               <Route path="/ventas/registrar" element={<RegistrarVenta />} />
+              <Route path="/clientes" element={<Clientes />} />
             </Route>
           </Route>
         </Routes>

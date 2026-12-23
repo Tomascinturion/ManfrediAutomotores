@@ -19,5 +19,11 @@ namespace Entidades.DTOs.Venta
         public string? ApellidoCliente { get; set; }
         public int? IdStockProveedor { get; set; }
         public int? IdStockLocal { get; set; }
+        public string Marca { get; set; } = null!;
+        public string Modelo { get; set; } = null!;
+
+        public int? Anio { get; set; }
+        public int? Kilometraje { get; set; }
+        public string? Color { get; set; }
     }
 }
