@@ -1,18 +1,23 @@
 import axios from "axios";
+let csrfToken: string | null = null;
+
+export function establecerTokenCsrf(token: string | null) {
+  csrfToken = token;
+}
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   headers: {
     "Content-Type": "application/json",
   },
+  withCredentials: true,
 });
 
-// Agrega el JWT automáticamente a las peticiones.
 api.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem("token");
+  const metodo = config.method?.toLowerCase();
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (csrfToken && ["post", "put", "patch", "delete"].includes(metodo ?? "")) {
+    config.headers.set("X-CSRF-TOKEN", csrfToken);
   }
 
   return config;

@@ -3,6 +3,7 @@ import type { LoginDTO } from "@/services/authService";
 
 interface AuthContextType {
   isAuthenticated: boolean;
+  cargando: boolean;
   login: (datos: LoginDTO) => Promise<void>;
   logout: () => void;
 }

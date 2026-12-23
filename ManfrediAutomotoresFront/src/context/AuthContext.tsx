@@ -1,28 +1,48 @@
-import { useState, type ReactNode } from "react";
-import { iniciarSesion, type LoginDTO } from "@/services/authService";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  iniciarSesion,
+  cerrarSesion,
+  type LoginDTO,
+  consultarSesion,
+} from "@/services/authService";
 import { AuthContext } from "./authContextValue";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() =>
-    sessionStorage.getItem("token"),
-  );
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [cargando, setCargando] = useState(true);
 
+  useEffect(() => {
+    async function verificarSesion() {
+      try {
+        await consultarSesion();
+        setIsAuthenticated(true);
+      } catch {
+        setIsAuthenticated(false);
+      } finally {
+        setCargando(false);
+      }
+    }
+
+    verificarSesion();
+  }, []);
   async function login(datos: LoginDTO) {
-    const respuesta = await iniciarSesion(datos);
-
-    sessionStorage.setItem("token", respuesta.token);
-    setToken(respuesta.token);
+    await iniciarSesion(datos);
+    setIsAuthenticated(true);
   }
 
-  function logout() {
-    sessionStorage.removeItem("token");
-    setToken(null);
+  async function logout() {
+    try {
+      await cerrarSesion();
+    } finally {
+      setIsAuthenticated(false);
+    }
   }
 
   return (
     <AuthContext.Provider
       value={{
-        isAuthenticated: !!token,
+        isAuthenticated,
+        cargando,
         login,
         logout,
       }}
