@@ -1,1 +1,22 @@
 @import "tailwindcss";
+
+/* Notificaciones de éxito */
+[data-sonner-toast][data-type="success"] {
+  background: #ecfdf5 !important;
+  border: 1px solid #10b981 !important;
+  color: #065f46 !important;
+}
+
+/* Notificaciones de error */
+[data-sonner-toast][data-type="error"] {
+  background: #fef2f2 !important;
+  border: 1px solid #ef4444 !important;
+  color: #991b1b !important;
+}
+
+/* Notificaciones de advertencia */
+[data-sonner-toast][data-type="warning"] {
+  background: #fffbeb !important;
+  border: 1px solid #f59e0b !important;
+  color: #92400e !important;
+}

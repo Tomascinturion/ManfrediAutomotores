@@ -28,6 +28,7 @@ import SearchInput from "@/components/common/SearchInput";
 import PageHeader from "@/components/common/PageHeader";
 import Modal from "@/components/common/Modal";
 import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
+import { notificar } from "@/components/common/Notificaciones";
 
 export default function Clientes() {
   // --------------------------------------------------
@@ -98,7 +99,11 @@ export default function Clientes() {
         }
       } catch {
         if (activo) {
-          setError("No se pudieron cargar los clientes. Intentá nuevamente.");
+          const mensaje =
+            "No se pudieron cargar los clientes. Intentá nuevamente.";
+
+          setError(mensaje);
+          notificar.error("Error al cargar clientes", mensaje);
         }
       } finally {
         if (activo) {
@@ -270,6 +275,11 @@ export default function Clientes() {
 
       await modificarCliente(clienteSeleccionado.idCliente, formulario);
 
+      notificar.exito(
+        "Cliente actualizado correctamente",
+        `${formulario.nombre} ${formulario.apellido}`,
+      );
+
       // Cerramos el modal y actualizamos el listado.
       setClienteSeleccionado(null);
       setErrores({});
@@ -308,6 +318,9 @@ export default function Clientes() {
       } else {
         setMensajeError("Ocurrió un error inesperado.");
       }
+
+      // Nueva notificación
+      notificar.error("No se pudieron guardar los cambios");
     } finally {
       setGuardando(false);
     }

@@ -33,11 +33,6 @@ const menuItems = [
     icon: Bike,
   },
   {
-    title: "Catálogo proveedores",
-    path: "/catalogo",
-    icon: Truck,
-  },
-  {
     title: "Clientes",
     path: "/clientes",
     icon: Users,

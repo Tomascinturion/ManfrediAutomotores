@@ -26,6 +26,7 @@ public class ProveedorController : ControllerBase
             .AsNoTracking()
             .Select(p => new LecturaProveedorDTO
             {
+                IdProveedor = p.IdProveedor,
                 Nombre = p.Nombre
             })
             .ToListAsync();
@@ -41,6 +42,7 @@ public class ProveedorController : ControllerBase
             .Where(p => p.IdProveedor == id)
             .Select(p => new LecturaProveedorDTO
             {
+                IdProveedor = p.IdProveedor,
                 Nombre = p.Nombre
             })
             .FirstOrDefaultAsync();

@@ -25,3 +25,19 @@ export interface StockLocal {
   color: string;
   estado: EstadoStockLocal;
 }
+
+export interface AgregarCatalogoDTO {
+  idProveedor: number;
+  marca: string;
+  modelo: string;
+  precioLista: number;
+  precioReferencia: number;
+}
+
+export interface ModificarCatalogoDTO {
+  idProveedor: number;
+  marca: string;
+  modelo: string;
+  precioLista: number;
+  precioReferencia: number;
+}
