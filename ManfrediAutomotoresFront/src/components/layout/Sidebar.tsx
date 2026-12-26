@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -8,7 +8,7 @@ import {
   Truck,
   LogOut,
 } from "lucide-react";
-
+import { useAuth } from "@/context/useAuth";
 import { cn } from "@/lib/utils";
 
 const menuItems = [
@@ -45,6 +45,12 @@ const menuItems = [
 ];
 
 export default function Sidebar() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  function handleLogout() {
+    logout();
+    navigate("/login", { replace: true });
+  }
   return (
     <aside className="flex h-screen w-64 shrink-0 flex-col bg-red-800 text-white">
       {/* Logo y nombre */}
@@ -89,6 +95,7 @@ export default function Sidebar() {
       <div className="border-t border-red-700 p-4">
         <button
           type="button"
+          onClick={handleLogout}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-red-100 transition-colors hover:bg-red-700 hover:text-white"
         >
           <LogOut size={20} />

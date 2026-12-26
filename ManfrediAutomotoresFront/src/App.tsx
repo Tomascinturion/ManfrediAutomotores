@@ -12,6 +12,8 @@ import RegistrarVenta from "@/pages/RegistrarVentas";
 import Clientes from "@/pages/Clientes";
 import Proveedores from "@/pages/Proveedores";
 import StockLocal from "@/pages/Stock";
+import Compras from "@/pages/Compras";
+import RegistrarCompra from "@/pages/RegistrarCompra";
 
 export default function App() {
   return (
@@ -30,6 +32,9 @@ export default function App() {
               <Route path="/clientes" element={<Clientes />} />
               <Route path="/proveedores" element={<Proveedores />} />
               <Route path="/stock-local" element={<StockLocal />} />
+              <Route path="/compras" element={<Compras />} />
+              <Route path="/compras/registrar" element={<RegistrarCompra />} />
+              <Route path="/compras/editar/:id" element={<RegistrarCompra />} />
             </Route>
           </Route>
         </Routes>

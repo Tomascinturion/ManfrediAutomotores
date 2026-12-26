@@ -175,7 +175,6 @@ export default function StockLocal() {
           <p className="font-semibold text-gray-900">
             {moto.marca} {moto.modelo}
           </p>
-          <p className="text-xs text-gray-500">Unidad #{moto.idStockLocal}</p>
         </div>
       ),
     },
