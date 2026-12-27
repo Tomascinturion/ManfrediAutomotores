@@ -51,3 +51,10 @@ export interface ModificarVentaDTO {
   idStockProveedor: number | null;
   idStockLocal: number | null;
 }
+
+export interface AgregarPagoVentaExistenteDTO {
+  fechaPago: string;
+  monto: number;
+  metodoPago: string;
+  idVenta: number;
+}

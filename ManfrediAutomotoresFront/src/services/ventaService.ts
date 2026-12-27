@@ -1,6 +1,12 @@
 import api from "./api";
 
-import type { Venta, AgregarVentaDTO, ModificarVentaDTO } from "@/types/venta";
+import type {
+  Venta,
+  PagoVenta,
+  AgregarVentaDTO,
+  ModificarVentaDTO,
+  AgregarPagoVentaExistenteDTO,
+} from "@/types/venta";
 
 // Obtener todas las ventas
 export async function obtenerVentas(): Promise<Venta[]> {
@@ -25,4 +31,18 @@ export async function modificarVenta(
   datos: ModificarVentaDTO,
 ): Promise<void> {
   await api.put(`/Venta/${id}`, datos);
+}
+
+// Registrar un pago en una venta existente
+export async function agregarPagoVenta(
+  datos: AgregarPagoVentaExistenteDTO,
+): Promise<void> {
+  await api.post("/PagoVenta", datos);
+}
+
+// Obtener los pagos de una venta
+export async function obtenerPagosVenta(idVenta: number): Promise<PagoVenta[]> {
+  const respuesta = await api.get<PagoVenta[]>(`/PagoVenta/Venta/${idVenta}`);
+
+  return respuesta.data;
 }

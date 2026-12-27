@@ -114,7 +114,7 @@ namespace ManfrediAutomotoresBack.Controllers
 
             var pago = new PagoVenta
             {
-                FechaPago = dto.FechaPago,
+                FechaPago = DateTime.SpecifyKind(dto.FechaPago, DateTimeKind.Utc),
                 Monto = dto.Monto,
                 MetodoPago = dto.MetodoPago,
                 Venta = venta
@@ -159,7 +159,7 @@ namespace ManfrediAutomotoresBack.Controllers
             if (totalOtrosPagos + dto.Monto > pago.Venta.MontoVenta)
                 return BadRequest("El nuevo monto supera el saldo disponible de la venta.");
 
-            pago.FechaPago = dto.FechaPago;
+            pago.FechaPago = DateTime.SpecifyKind(dto.FechaPago, DateTimeKind.Utc);
             pago.Monto = dto.Monto;
             pago.MetodoPago = dto.MetodoPago;
 
