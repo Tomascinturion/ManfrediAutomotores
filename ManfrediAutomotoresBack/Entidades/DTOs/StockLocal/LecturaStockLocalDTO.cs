@@ -14,6 +14,9 @@ namespace Entidades.DTOs.StockLocal
         public int Anio { get; set; }
         public string Color { get; set; } = null!;
 
+        public string NombreProveedor { get; set; } = null!;
+
         public EstadoStockLocal Estado { get; set; }
+        public decimal PrecioReferencia { get; set; }
     }
 }

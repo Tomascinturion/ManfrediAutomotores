@@ -21,6 +21,8 @@ import {
   obtenerStockLocalDisponible,
 } from "@/services/stockService";
 import { crearVenta } from "@/services/ventaService";
+import { obtenerProveedores } from "@/services/proveedorService";
+import type { Proveedor } from "@/types/proveedor";
 
 import type {
   Cliente,
@@ -114,7 +116,7 @@ export default function RegistrarVenta() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [motosProveedor, setMotosProveedor] = useState<StockProveedor[]>([]);
   const [motosLocales, setMotosLocales] = useState<StockLocal[]>([]);
-
+  const [proveedores, setProveedores] = useState<Proveedor[]>([]);
   const [cargandoDatos, setCargandoDatos] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
 
@@ -124,15 +126,18 @@ export default function RegistrarVenta() {
         setCargandoDatos(true);
         setErrorCarga("");
 
-        const [clientesApi, proveedorApi, localesApi] = await Promise.all([
-          obtenerClientes(),
-          obtenerStockProveedor(),
-          obtenerStockLocalDisponible(),
-        ]);
+        const [clientesApi, proveedorApi, localesApi, proveedoresApi] =
+          await Promise.all([
+            obtenerClientes(),
+            obtenerStockProveedor(),
+            obtenerStockLocalDisponible(),
+            obtenerProveedores(),
+          ]);
 
         setClientes(clientesApi);
         setMotosProveedor(proveedorApi);
         setMotosLocales(localesApi);
+        setProveedores(proveedoresApi);
       } catch (error) {
         const mensaje = obtenerMensajeError(error);
         setErrorCarga(mensaje);
@@ -270,6 +275,9 @@ export default function RegistrarVenta() {
   const [origen, setOrigen] = useState<"proveedor" | "local">("proveedor");
   const [motoId, setMotoId] = useState("");
 
+  const [busquedaMoto, setBusquedaMoto] = useState("");
+  const [selectorMotoAbierto, setSelectorMotoAbierto] = useState(false);
+
   const [fecha, setFecha] = useState(obtenerFechaActual());
   const [montoVenta, setMontoVenta] = useState("");
 
@@ -285,6 +293,21 @@ export default function RegistrarVenta() {
       ? motosLocales.find((moto) => moto.idStockLocal.toString() === motoId)
       : undefined;
 
+  const motosFiltradas = useMemo(() => {
+    const busqueda = busquedaMoto.trim().toLowerCase();
+
+    if (origen === "proveedor") {
+      return motosProveedor.filter((moto) =>
+        `${moto.marca} ${moto.modelo}`.toLowerCase().includes(busqueda),
+      );
+    }
+
+    return motosLocales.filter((moto) =>
+      `${moto.marca} ${moto.modelo} ${moto.anio} ${moto.color}`
+        .toLowerCase()
+        .includes(busqueda),
+    );
+  }, [origen, motosProveedor, motosLocales, busquedaMoto]);
   const nombreMoto = motoProveedorSeleccionada
     ? `${motoProveedorSeleccionada.marca} ${motoProveedorSeleccionada.modelo}`
     : motoLocalSeleccionada
@@ -297,10 +320,14 @@ export default function RegistrarVenta() {
     setOrigen(nuevoOrigen);
     setMotoId("");
     setMontoVenta("");
+    setBusquedaMoto("");
+    setSelectorMotoAbierto(false);
   }
 
   function seleccionarMoto(id: string) {
     setMotoId(id);
+    setBusquedaMoto("");
+    setSelectorMotoAbierto(false);
 
     if (origen === "proveedor") {
       const moto = motosProveedor.find(
@@ -906,33 +933,98 @@ export default function RegistrarVenta() {
                   Motocicleta disponible
                 </label>
 
-                <select
-                  value={motoId}
-                  onChange={(e) => seleccionarMoto(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-100"
-                >
-                  <option value="">Seleccionar motocicleta...</option>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectorMotoAbierto((abierto) => !abierto)
+                    }
+                    className="flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-3 text-left text-sm transition hover:border-gray-400 focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-100"
+                  >
+                    <span
+                      className={motoId ? "text-gray-800" : "text-gray-400"}
+                    >
+                      {motoId
+                        ? `${nombreMoto}${
+                            motoProveedorSeleccionada
+                              ? ` - ${formatearMoneda(motoProveedorSeleccionada.precioReferencia)}`
+                              : motoLocalSeleccionada
+                                ? ` - ${motoLocalSeleccionada.anio}`
+                                : ""
+                          }`
+                        : "Buscar o seleccionar motocicleta..."}
+                    </span>
 
-                  {origen === "proveedor"
-                    ? motosProveedor.map((moto) => (
-                        <option
-                          key={moto.idStockProveedor}
-                          value={moto.idStockProveedor}
-                        >
-                          {moto.marca} {moto.modelo} -{" "}
-                          {formatearMoneda(moto.precioReferencia)}
-                        </option>
-                      ))
-                    : motosLocales.map((moto) => (
-                        <option
-                          key={moto.idStockLocal}
-                          value={moto.idStockLocal}
-                        >
-                          {moto.marca} {moto.modelo} - {moto.anio} -{" "}
-                          {moto.color}
-                        </option>
-                      ))}
-                </select>
+                    <span className="text-gray-400">
+                      {selectorMotoAbierto ? "▲" : "▼"}
+                    </span>
+                  </button>
+
+                  {selectorMotoAbierto && (
+                    <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
+                      <div className="border-b border-gray-100 p-3">
+                        <SearchInput
+                          value={busquedaMoto}
+                          onChange={setBusquedaMoto}
+                          placeholder="Buscar por marca o modelo..."
+                        />
+                      </div>
+
+                      <div className="max-h-64 overflow-y-auto p-2">
+                        {motosFiltradas.length > 0 ? (
+                          motosFiltradas.map((moto) => {
+                            const id =
+                              origen === "proveedor"
+                                ? (moto as StockProveedor).idStockProveedor
+                                : (moto as StockLocal).idStockLocal;
+
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                onClick={() => seleccionarMoto(id.toString())}
+                                className={`w-full rounded-lg px-3 py-3 text-left transition hover:bg-red-50 ${
+                                  motoId === id.toString() ? "bg-red-50" : ""
+                                }`}
+                              >
+                                <p className="text-sm font-medium text-gray-800">
+                                  {moto.marca} {moto.modelo}
+                                </p>
+
+                                <p className="mt-1 text-xs text-gray-500">
+                                  {origen === "proveedor" ? (
+                                    <>
+                                      Proveedor:{" "}
+                                      {proveedores.find(
+                                        (p) =>
+                                          p.idProveedor ===
+                                          (moto as StockProveedor).idProveedor,
+                                      )?.nombre ?? "Sin proveedor"}
+                                      {" · "}
+                                      Precio de referencia:{" "}
+                                      {formatearMoneda(
+                                        (moto as StockProveedor)
+                                          .precioReferencia,
+                                      )}
+                                    </>
+                                  ) : (
+                                    `Año: ${(moto as StockLocal).anio} · Color: ${
+                                      (moto as StockLocal).color
+                                    }`
+                                  )}
+                                </p>
+                              </button>
+                            );
+                          })
+                        ) : (
+                          <p className="px-3 py-6 text-center text-sm text-gray-500">
+                            No se encontraron motocicletas.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 {origen === "proveedor" && motosProveedor.length === 0 && (
                   <p className="mt-2 text-sm text-gray-500">
@@ -962,6 +1054,16 @@ export default function RegistrarVenta() {
                         motoProveedorSeleccionada.precioReferencia,
                       )}
                     </span>
+                    <p className="mt-1 text-sm text-gray-600">
+                      Proveedor:{" "}
+                      <span className="font-semibold text-gray-800">
+                        {proveedores.find(
+                          (p) =>
+                            p.idProveedor ===
+                            motoProveedorSeleccionada.idProveedor,
+                        )?.nombre ?? "Sin proveedor"}
+                      </span>
+                    </p>
                   </p>
                 )}
 

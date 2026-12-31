@@ -23,6 +23,8 @@ export interface StockLocal {
   modelo: string;
   anio: number;
   color: string;
+  nombreProveedor: string;
+  precioReferencia: number;
   estado: EstadoStockLocal;
 }
 

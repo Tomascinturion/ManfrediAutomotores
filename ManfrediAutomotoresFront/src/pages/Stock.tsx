@@ -91,6 +91,7 @@ export default function StockLocal() {
         moto.marca.toLowerCase().includes(texto) ||
         moto.modelo.toLowerCase().includes(texto) ||
         moto.anio.toString().includes(texto) ||
+        moto.nombreProveedor.toLowerCase().includes(texto) ||
         moto.color.toLowerCase().includes(texto);
 
       const coincideEstado =
@@ -176,6 +177,26 @@ export default function StockLocal() {
             {moto.marca} {moto.modelo}
           </p>
         </div>
+      ),
+    },
+    {
+      header: "Proveedor",
+      accessor: (moto: StockLocalTipo) => (
+        <span className="text-sm text-gray-700">{moto.nombreProveedor}</span>
+      ),
+    },
+    {
+      header: "Precio de referencia",
+      accessor: (moto: StockLocalTipo) => (
+        <span className="font-medium text-gray-800">
+          {moto.precioReferencia > 0
+            ? moto.precioReferencia.toLocaleString("es-AR", {
+                style: "currency",
+                currency: "ARS",
+                maximumFractionDigits: 0,
+              })
+            : "Sin precio"}
+        </span>
       ),
     },
     {

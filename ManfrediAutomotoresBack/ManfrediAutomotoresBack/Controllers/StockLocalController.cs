@@ -36,7 +36,15 @@ namespace ManfrediAutomotoresBack.Controllers
                     Anio = s.DetalleCompra.Anio,
                     Color = s.DetalleCompra.Color,
 
-                    Estado = s.Estado
+                    NombreProveedor = s.DetalleCompra.Compra.Proveedor != null
+                        ? s.DetalleCompra.Compra.Proveedor.Nombre
+                        : "Particular",
+
+                    Estado = s.Estado,
+
+                    PrecioReferencia = s.DetalleCompra.StockProveedor != null
+                        ? s.DetalleCompra.StockProveedor.PrecioReferencia
+                        : 0
                 })
                 .ToListAsync();
 
@@ -58,7 +66,13 @@ namespace ManfrediAutomotoresBack.Controllers
                     Marca = s.DetalleCompra.Marca,
                     Modelo = s.DetalleCompra.Modelo,
                     Anio = s.DetalleCompra.Anio,
-                    Color = s.DetalleCompra.Color
+                    Color = s.DetalleCompra.Color,
+                    NombreProveedor = s.DetalleCompra.Compra.Proveedor != null
+                        ? s.DetalleCompra.Compra.Proveedor.Nombre
+                        : "Particular",
+                    PrecioReferencia = s.DetalleCompra.StockProveedor != null
+                        ? s.DetalleCompra.StockProveedor.PrecioReferencia
+                        : 0,
                 })
                 .FirstOrDefaultAsync();
 

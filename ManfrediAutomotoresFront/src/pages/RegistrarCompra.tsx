@@ -24,12 +24,14 @@ import type {
   AgregarDetalleCompraDTO,
   ModificarDetalleCompraDTO,
 } from "@/types/compra";
-
+import { obtenerStockProveedor } from "@/services/stockService";
+import type { StockProveedor } from "@/types/stock";
 type TipoOrigen = "proveedor" | "particular";
 
 interface MotoFormulario {
   id: number;
   idDetalleCompra: number | null;
+  idStockProveedor: number | null;
   marca: string;
   modelo: string;
   anio: string;
@@ -43,6 +45,7 @@ interface MotoFormulario {
 const nuevaMoto = (id: number): MotoFormulario => ({
   id,
   idDetalleCompra: null,
+  idStockProveedor: null,
   marca: "",
   modelo: "",
   anio: new Date().getFullYear().toString(),
@@ -87,7 +90,7 @@ export default function RegistrarCompra() {
 
   const modoEdicion = Boolean(id);
   const idCompra = Number(id);
-
+  const [motosCatalogo, setMotosCatalogo] = useState<StockProveedor[]>([]);
   const [tipoOrigen, setTipoOrigen] = useState<TipoOrigen>("proveedor");
   const [idProveedor, setIdProveedor] = useState("");
   const [fechaCompra, setFechaCompra] = useState(fechaActual());
@@ -117,6 +120,7 @@ export default function RegistrarCompra() {
       compra.detalles.map((detalle, index) => ({
         id: index + 1,
         idDetalleCompra: detalle.idDetalleCompra,
+        idStockProveedor: detalle.idStockProveedor ?? null,
         marca: detalle.marca,
         modelo: detalle.modelo,
         anio: String(detalle.anio),
@@ -133,10 +137,14 @@ export default function RegistrarCompra() {
 
     async function cargarDatos() {
       try {
-        const proveedoresObtenidos = await obtenerProveedores();
+        const [proveedoresObtenidos, motosObtenidas] = await Promise.all([
+          obtenerProveedores(),
+          obtenerStockProveedor(),
+        ]);
 
         if (activo) {
           setProveedores(proveedoresObtenidos);
+          setMotosCatalogo(motosObtenidas);
         }
 
         if (modoEdicion) {
@@ -292,6 +300,27 @@ export default function RegistrarCompra() {
 
     return true;
   }
+  function seleccionarMotoCatalogo(idMoto: number, idStock: string) {
+    const stockProveedor = motosCatalogo.find(
+      (moto) => moto.idStockProveedor === Number(idStock),
+    );
+
+    setMotocicletas((actuales) =>
+      actuales.map((moto) =>
+        moto.id === idMoto
+          ? {
+              ...moto,
+              idStockProveedor: stockProveedor?.idStockProveedor ?? null,
+              marca: stockProveedor?.marca ?? "",
+              modelo: stockProveedor?.modelo ?? "",
+              precioUnitario: stockProveedor
+                ? stockProveedor.precioLista.toString()
+                : "",
+            }
+          : moto,
+      ),
+    );
+  }
 
   async function guardarCompra() {
     if (!validarFormulario()) return;
@@ -314,7 +343,8 @@ export default function RegistrarCompra() {
             kilometraje: Number(moto.kilometraje),
             color: moto.color.trim(),
             paraStockLocal: moto.paraStockLocal,
-            idStockProveedor: null,
+            idStockProveedor:
+              tipoOrigen === "proveedor" ? moto.idStockProveedor : null,
           }),
         );
 
@@ -338,7 +368,8 @@ export default function RegistrarCompra() {
             kilometraje: Number(moto.kilometraje),
             color: moto.color.trim(),
             paraStockLocal: moto.paraStockLocal,
-            idStockProveedor: null,
+            idStockProveedor:
+              tipoOrigen === "proveedor" ? moto.idStockProveedor : null,
           }),
         );
 
@@ -421,8 +452,19 @@ export default function RegistrarCompra() {
               id="tipo-origen"
               value={tipoOrigen}
               onChange={(e) => {
-                setTipoOrigen(e.target.value as TipoOrigen);
+                const nuevoOrigen = e.target.value as TipoOrigen;
+
+                setTipoOrigen(nuevoOrigen);
                 setIdProveedor("");
+
+                if (nuevoOrigen === "particular") {
+                  setMotocicletas((actuales) =>
+                    actuales.map((moto) => ({
+                      ...moto,
+                      idStockProveedor: null,
+                    })),
+                  );
+                }
               }}
               className={clasesInput}
             >
@@ -440,7 +482,16 @@ export default function RegistrarCompra() {
               <select
                 id="proveedor"
                 value={idProveedor}
-                onChange={(e) => setIdProveedor(e.target.value)}
+                onChange={(e) => {
+                  setIdProveedor(e.target.value);
+
+                  setMotocicletas((actuales) =>
+                    actuales.map((moto) => ({
+                      ...moto,
+                      idStockProveedor: null,
+                    })),
+                  );
+                }}
                 disabled={cargando}
                 className={clasesInput}
               >
@@ -548,6 +599,37 @@ export default function RegistrarCompra() {
                   <Trash2 size={17} />
                 </button>
               </div>
+
+              {tipoOrigen === "proveedor" && (
+                <div className="mb-4">
+                  <label className={clasesLabel}>
+                    Modelo del catálogo de proveedor
+                  </label>
+
+                  <select
+                    value={moto.idStockProveedor ?? ""}
+                    onChange={(e) =>
+                      seleccionarMotoCatalogo(moto.id, e.target.value)
+                    }
+                    className={clasesInput}
+                  >
+                    <option value="">Seleccionar modelo del catálogo...</option>
+
+                    {motosCatalogo
+                      .filter(
+                        (item) => item.idProveedor === Number(idProveedor),
+                      )
+                      .map((item) => (
+                        <option
+                          key={item.idStockProveedor}
+                          value={item.idStockProveedor}
+                        >
+                          {item.marca} {item.modelo}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <div>
