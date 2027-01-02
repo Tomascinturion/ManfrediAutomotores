@@ -189,6 +189,82 @@ namespace Datos.Migrations
                     b.ToTable("DetallesCompra");
                 });
 
+            modelBuilder.Entity("Entidades.MetodoPagoProveedor", b =>
+                {
+                    b.Property<int>("IdMetodoPagoProveedor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdMetodoPagoProveedor"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EsPagoDirecto")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ProveedorIdProveedor")
+                        .HasColumnType("integer");
+
+                    b.HasKey("IdMetodoPagoProveedor");
+
+                    b.HasIndex("ProveedorIdProveedor");
+
+                    b.ToTable("MetodosPagoProveedor");
+                });
+
+            modelBuilder.Entity("Entidades.MovimientoCuentaProveedor", b =>
+                {
+                    b.Property<int>("IdMovimientoCuentaProveedor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdMovimientoCuentaProveedor"));
+
+                    b.Property<int?>("CompraIdCompra")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("MetodoPagoProveedorIdMetodoPagoProveedor")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("ProveedorIdProveedor")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("VentaIdVenta")
+                        .HasColumnType("integer");
+
+                    b.HasKey("IdMovimientoCuentaProveedor");
+
+                    b.HasIndex("CompraIdCompra");
+
+                    b.HasIndex("MetodoPagoProveedorIdMetodoPagoProveedor");
+
+                    b.HasIndex("ProveedorIdProveedor");
+
+                    b.HasIndex("VentaIdVenta");
+
+                    b.ToTable("MovimientosCuentaProveedor");
+                });
+
             modelBuilder.Entity("Entidades.PagoVenta", b =>
                 {
                     b.Property<int>("IdPagoVenta")
@@ -205,6 +281,9 @@ namespace Datos.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("MetodoPagoProveedorIdMetodoPagoProveedor")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Monto")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -213,6 +292,8 @@ namespace Datos.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("IdPagoVenta");
+
+                    b.HasIndex("MetodoPagoProveedorIdMetodoPagoProveedor");
 
                     b.HasIndex("VentaIdVenta");
 
@@ -361,13 +442,63 @@ namespace Datos.Migrations
                     b.Navigation("StockProveedor");
                 });
 
+            modelBuilder.Entity("Entidades.MetodoPagoProveedor", b =>
+                {
+                    b.HasOne("Entidades.Proveedor", "Proveedor")
+                        .WithMany("MetodosPago")
+                        .HasForeignKey("ProveedorIdProveedor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("Entidades.MovimientoCuentaProveedor", b =>
+                {
+                    b.HasOne("Entidades.Compra", "Compra")
+                        .WithMany()
+                        .HasForeignKey("CompraIdCompra")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Entidades.MetodoPagoProveedor", "MetodoPagoProveedor")
+                        .WithMany("MovimientosCuentaProveedor")
+                        .HasForeignKey("MetodoPagoProveedorIdMetodoPagoProveedor")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Entidades.Proveedor", "Proveedor")
+                        .WithMany("MovimientosCuentaCorriente")
+                        .HasForeignKey("ProveedorIdProveedor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Venta", "Venta")
+                        .WithMany()
+                        .HasForeignKey("VentaIdVenta")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("MetodoPagoProveedor");
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("Venta");
+                });
+
             modelBuilder.Entity("Entidades.PagoVenta", b =>
                 {
+                    b.HasOne("Entidades.MetodoPagoProveedor", "MetodoPagoProveedor")
+                        .WithMany("PagosVenta")
+                        .HasForeignKey("MetodoPagoProveedorIdMetodoPagoProveedor")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Venta", "Venta")
                         .WithMany("Pagos")
                         .HasForeignKey("VentaIdVenta")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("MetodoPagoProveedor");
 
                     b.Navigation("Venta");
                 });
@@ -433,11 +564,22 @@ namespace Datos.Migrations
                     b.Navigation("UnidadesStock");
                 });
 
+            modelBuilder.Entity("Entidades.MetodoPagoProveedor", b =>
+                {
+                    b.Navigation("MovimientosCuentaProveedor");
+
+                    b.Navigation("PagosVenta");
+                });
+
             modelBuilder.Entity("Entidades.Proveedor", b =>
                 {
                     b.Navigation("Catalogos");
 
                     b.Navigation("Compras");
+
+                    b.Navigation("MetodosPago");
+
+                    b.Navigation("MovimientosCuentaCorriente");
                 });
 
             modelBuilder.Entity("Entidades.StockProveedor", b =>

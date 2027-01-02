@@ -21,7 +21,8 @@ public class AppDbContext : DbContext
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<PagoVenta> PagosVenta => Set<PagoVenta>();
     public DbSet<Administrador> Administradores => Set<Administrador>();
-
+    public DbSet<MovimientoCuentaProveedor> MovimientosCuentaProveedor => Set<MovimientoCuentaProveedor>();
+    public DbSet<MetodoPagoProveedor> MetodosPagoProveedor => Set<MetodoPagoProveedor>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -32,7 +33,21 @@ public class AppDbContext : DbContext
             .HasIndex(a => a.Usuario)
             .IsUnique();
 
+        // METODOS DE PAGO PROVEEDOR
+        modelBuilder.Entity<MetodoPagoProveedor>(entity =>
+        {
+            entity.HasKey(e => e.IdMetodoPagoProveedor);
 
+            entity.Property(e => e.Nombre)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.HasOne(e => e.Proveedor)
+                .WithMany(e => e.MetodosPago)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+        });
         // CLIENTE
         modelBuilder.Entity<Cliente>(entity =>
         {
@@ -188,6 +203,44 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Venta)
                 .WithMany(e => e.Pagos)
                 .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.MetodoPagoProveedor)
+                .WithMany(e => e.PagosVenta)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        // MOVIMIENTOS CUENTA CORRIENTE PROVEEDOR
+        modelBuilder.Entity<MovimientoCuentaProveedor>(entity =>
+        {
+            entity.HasKey(e => e.IdMovimientoCuentaProveedor);
+
+            entity.Property(e => e.Monto)
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(250);
+
+            entity.Property(e => e.Tipo)
+                .HasConversion<int>();
+
+            entity.HasOne(e => e.Proveedor)
+                .WithMany(e => e.MovimientosCuentaCorriente)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.MetodoPagoProveedor)
+                .WithMany(e => e.MovimientosCuentaProveedor)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Compra)
+                .WithMany()
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Venta)
+                .WithMany()
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

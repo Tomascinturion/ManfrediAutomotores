@@ -175,6 +175,24 @@ public class CompraController : Controller
         }
 
         _context.Compras.Add(compra);
+
+        // Si la compra es de un proveedor y está destinada
+        // al stock local, generamos el cargo en su cuenta corriente.
+        if (proveedor != null && compra.Detalles.Any(d => d.ParaStockLocal))
+        {
+            var movimiento = new MovimientoCuentaProveedor
+            {
+                Fecha = compra.FechaCompra,
+                Tipo = TipoMovimientoProveedor.Cargo,
+                Monto = compra.MontoCompra,
+                Descripcion = "Compra para stock local",
+                Proveedor = proveedor,
+                Compra = compra
+            };
+
+            _context.Set<MovimientoCuentaProveedor>().Add(movimiento);
+        }
+
         await _context.SaveChangesAsync();
 
         return CreatedAtAction(
@@ -387,6 +405,47 @@ public class CompraController : Controller
                     .ToList();
 
                 _context.RemoveRange(unidadesEliminar);
+            }
+        }
+
+        // Buscamos si esta compra ya tiene un movimiento de cargo.
+        var movimientoCargo = await _context.Set<MovimientoCuentaProveedor>()
+            .FirstOrDefaultAsync(m =>
+                m.Compra != null &&
+                m.Compra.IdCompra == id &&
+                m.Tipo == TipoMovimientoProveedor.Cargo);
+
+        // Determinamos si la compra debe generar un cargo.
+        bool debeGenerarCargo =
+            proveedor != null &&
+            compra.Detalles.Any(d => d.ParaStockLocal);
+
+        if (debeGenerarCargo)
+        {
+            if (movimientoCargo == null)
+            {
+                // Si antes no generaba deuda, creamos el movimiento.
+                movimientoCargo = new MovimientoCuentaProveedor
+                {
+                    Tipo = TipoMovimientoProveedor.Cargo,
+                    Compra = compra
+                };
+
+                _context.Set<MovimientoCuentaProveedor>().Add(movimientoCargo);
+            }
+
+            // Actualizamos los datos del movimiento.
+            movimientoCargo.Fecha = compra.FechaCompra;
+            movimientoCargo.Monto = compra.MontoCompra;
+            movimientoCargo.Descripcion = "Compra para stock local";
+            movimientoCargo.Proveedor = proveedor!;
+        }
+        else
+        {
+            // Si dejó de generar deuda, eliminamos el cargo anterior.
+            if (movimientoCargo != null)
+            {
+                _context.Set<MovimientoCuentaProveedor>().Remove(movimientoCargo);
             }
         }
 

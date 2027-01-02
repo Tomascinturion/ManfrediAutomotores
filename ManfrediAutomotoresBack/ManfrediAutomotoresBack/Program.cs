@@ -26,7 +26,7 @@ builder.Services.AddCors(options =>
 builder.Services
     .AddControllersWithViews(options =>
     {
-        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+        //options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
